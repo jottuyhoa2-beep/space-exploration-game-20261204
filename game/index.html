@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Starlight Survey — 3D Space Exploration</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720" aria-label="Starlight Survey space exploration game"></canvas>
+  <div id="vignette"></div>
+
+  <div id="hud" class="hidden">
+    <div id="resources">
+      <div class="res-row"><span id="fuelText">FUEL 100%</span>
+        <div class="meter"><div id="fuelBar" class="bar"></div></div>
+      </div>
+      <div class="res-row"><span id="hullText">HULL 100%</span>
+        <div class="meter"><div id="hullBar" class="bar"></div></div>
+      </div>
+      <div class="res-line" id="crystalText">◆ 0 / 40 crystals</div>
+      <div class="res-line" id="chartText">◎ 0 / 5 planets charted</div>
+      <div class="res-line dim" id="sampleText">Samples: none yet</div>
+    </div>
+    <div id="clockBox">
+      <div id="clockText">T-10:00</div>
+      <div id="speedText">0 u/s</div>
+      <canvas id="radar" width="200" height="200" aria-label="Star map radar"></canvas>
+      <div id="targetText">TARGET —</div>
+    </div>
+    <div id="promptBar"><span id="promptText">Fly to Cinder to chart it</span></div>
+    <div id="logBox">
+      <div class="log-title">SURVEY LOG</div>
+      <ul id="logList"></ul>
+    </div>
+  </div>
+
+  <div id="menu" class="overlay">
+    <h1>STARLIGHT SURVEY</h1>
+    <p class="tag">Five planets. Forty crystals. One small ship and a long way home.</p>
+    <button id="startBtn" type="button">LAUNCH SURVEY</button>
+    <div class="controls">
+      <p><b>Fly:</b> W thrust &nbsp;·&nbsp; S brake &nbsp;·&nbsp; A / D turn &nbsp;·&nbsp; Q / E pitch</p>
+      <p><b>Space</b> hold to scan a planet when close and slow &nbsp;·&nbsp; <b>P</b> pause &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>M</b> mute</p>
+      <p>Chart all 5 planets and gather 40 star crystals before the clock runs out. Fuel burns when you thrust. Haven Station refuels you. Green cells help. Rocks and drones hurt.</p>
+    </div>
+  </div>
+
+  <div id="results" class="overlay hidden">
+    <h1 id="resultTitle">SURVEY COMPLETE</h1>
+    <p id="resultLine" class="tag"></p>
+    <table id="resultTable">
+      <tr><td>Planets charted</td><td id="resPlanets"></td></tr>
+      <tr><td>Crystals aboard</td><td id="resCrystals"></td></tr>
+      <tr><td>Mission time</td><td id="resTime"></td></tr>
+      <tr><td>Top speed</td><td id="resTop"></td></tr>
+    </table>
+    <div class="log-title">SURVEY LOG</div>
+    <ul id="resultLog"></ul>
+    <button id="againBtn" type="button">FLY AGAIN</button>
+  </div>
+
+  <div id="paused" class="overlay hidden">
+    <h1>PAUSED</h1>
+    <p class="tag">Press P to keep flying</p>
+    <button id="resumeBtn" type="button">RESUME</button>
+  </div>
+
+  <button id="soundBtn" type="button">Sound: On</button>
+  <p id="status" class="sr-only" aria-live="polite"></p>
+</div>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
