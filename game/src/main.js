@@ -66,9 +66,10 @@ function normalize(a) {
 }
 
 /** A view basis for the renderer: camera behind the ship, looking along its nose,
- * with the up vector orthogonalized against the view direction. */
-function makeBasis() {
-  const base = world.cameraBasis();
+ * with the up vector orthogonalized against the view direction. zoom < 1 moves the
+ * camera closer (title screen only, so the ship reads bigger); gameplay uses 1. */
+function makeBasis(zoom) {
+  const base = world.cameraBasis(zoom);
   const fwd = normalize(sub(base.look, base.camPos));
   const right = normalize(cross(fwd, base.up));
   const up = cross(right, fwd);
@@ -80,6 +81,9 @@ function show(id) {
     document.getElementById(name).classList.toggle('hidden', name !== id);
   }
   document.getElementById('hud').classList.toggle('hidden', id === 'menu');
+  // On the results screen the live log box and prompt bar would collide with the
+  // results log panel at the bottom, so they stay hidden there.
+  document.getElementById('wrap').classList.toggle('on-results', id === 'results');
 }
 
 function fillResults(state, complete) {
@@ -105,7 +109,7 @@ function fillResults(state, complete) {
 
 function runShot(name) {
   const scene = stageShot(name, world);
-  world.state.__basis = makeBasis();
+  world.state.__basis = makeBasis(scene.screen === SCREEN_TITLE ? 0.75 : 1);
   let painted = 0;
   function paint() {
     renderer.draw(world.state, scene.screen, 0);
@@ -216,7 +220,7 @@ function runGame() {
       accumulator = 0;
     }
     const state = world.state;
-    state.__basis = makeBasis();
+    state.__basis = makeBasis(screen === SCREEN_TITLE ? 0.75 : 1);
     renderer.draw(state, screen, best);
     if (screen !== SCREEN_TITLE) hud.update(state, world.nearestUnchartedPlanet(), screen);
     const speed = Math.hypot(state.ship.vel.x, state.ship.vel.y, state.ship.vel.z);

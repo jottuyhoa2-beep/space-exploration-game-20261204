@@ -449,7 +449,10 @@ export function createWorld(rng) {
     step,
     sunPosition,
     nearestUnchartedPlanet,
-    cameraBasis() {
+    // zoom < 1 moves the camera closer, so the ship reads bigger on screen.
+    // The title screen uses 0.75; gameplay always uses 1.
+    cameraBasis(zoom) {
+      const z = zoom || 1;
       const ship = state.ship;
       const fwd = forwardOf(ship.yaw, ship.pitch);
       const right = { x: Math.cos(ship.yaw), y: 0, z: Math.sin(ship.yaw) };
@@ -463,9 +466,9 @@ export function createWorld(rng) {
         z: up0.z * cr - right.z * sr,
       };
       const camPos = {
-        x: ship.pos.x - fwd.x * CAMERA.distance + up.x * CAMERA.height + right.x * CAMERA.side,
-        y: ship.pos.y - fwd.y * CAMERA.distance + up.y * CAMERA.height + right.y * CAMERA.side,
-        z: ship.pos.z - fwd.z * CAMERA.distance + up.z * CAMERA.height + right.z * CAMERA.side,
+        x: ship.pos.x - fwd.x * CAMERA.distance * z + up.x * CAMERA.height * z + right.x * CAMERA.side * z,
+        y: ship.pos.y - fwd.y * CAMERA.distance * z + up.y * CAMERA.height * z + right.y * CAMERA.side * z,
+        z: ship.pos.z - fwd.z * CAMERA.distance * z + up.z * CAMERA.height * z + right.z * CAMERA.side * z,
       };
       const look = add(ship.pos, scale(fwd, CAMERA.lookAhead));
       return { camPos, look, up, fwd };

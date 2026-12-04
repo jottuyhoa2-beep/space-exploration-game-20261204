@@ -73,14 +73,45 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
   box-shadow: 0 0 26px rgba(80, 190, 255, 0.5);
 }
 .overlay button:hover { filter: brightness(1.12); }
-.controls { margin-top: 24px; font-size: 14.5px; color: #aebfe0; line-height: 1.65; max-width: 640px; }
+.controls { margin-top: 20px; font-size: 14.5px; color: #aebfe0; line-height: 1.65; max-width: 640px; }
+/* Title screen: text sits in the top half so the ship cruising below stays in
+ * the clear, and the dimming fades toward the bottom so the ship reads big. */
+#menu {
+  justify-content: flex-start; padding: 40px 24px 24px;
+  background: linear-gradient(180deg, rgba(2, 5, 16, 0.74), rgba(2, 5, 16, 0.55) 42%, rgba(2, 5, 16, 0.28) 62%, rgba(2, 5, 16, 0.16));
+}
+/* Results screen: title and table up top, ship visible in the clear middle band,
+ * log in a solid panel at the bottom. The table also gets its own solid panel so
+ * no row (Top speed included) ever sits on a bright glow behind it. */
+#results {
+  justify-content: flex-start; padding: 36px 24px 24px;
+  background: linear-gradient(180deg, rgba(2, 5, 16, 0.70), rgba(2, 5, 16, 0.52) 40%, rgba(2, 5, 16, 0.30) 55%, rgba(2, 5, 16, 0.30) 72%, rgba(2, 5, 16, 0.58));
+}
+#results .log-title { display: none; }
+#results #againBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; }
+/* On the results screen the gameplay log box and prompt bar would collide with the
+ * results log panel, so they stay hidden there. */
+#wrap.on-results #logBox, #wrap.on-results #promptBar { display: none; }
 .controls p { margin: 4px 0; }
 .controls b { color: #ffffff; }
-#resultTable { border-collapse: collapse; margin: 6px 0 14px; font-size: 16px; }
+#resultTable {
+  border-collapse: collapse; margin: 6px 0 14px; font-size: 16px;
+  background: rgba(4, 10, 26, 0.85); border: 1px solid rgba(125, 180, 255, 0.30);
+  border-radius: 10px; padding: 10px 14px;
+}
 #resultTable td { padding: 5px 16px; text-align: left; }
 #resultTable td:first-child { color: #9fb2d8; }
 #resultTable td:last-child { font-weight: 800; color: #ffffff; text-align: right; }
-#resultLog { list-style: none; margin: 0 0 18px; padding: 0; font-size: 13.5px; color: #c9d8f2; line-height: 1.5; max-width: 620px; }
+#resultLog {
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 76px;
+  width: 880px; max-width: 880px; margin: 0; padding: 10px 14px;
+  list-style: none; font-size: 13.5px; color: #c9d8f2; line-height: 1.5; text-align: left;
+  background: rgba(4, 10, 26, 0.88); border: 1px solid rgba(125, 180, 255, 0.35); border-radius: 8px;
+}
+#resultLog::before {
+  content: "SURVEY LOG"; display: block; font-size: 11px; letter-spacing: 0.18em;
+  color: #8fd8ff; font-weight: 800; margin-bottom: 4px;
+}
 #resultLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 #soundBtn {
