@@ -223,6 +223,84 @@ function autopilot(world, opts) {
   return { thrust, brake, yaw, pitch, scan };
 }
 
+// Results-screen framing: after the survey is done, move the camera (through
+// the ship) to a park distance from the nearest world and turn it so a big
+// disc sits cropped at the frame's edge, behind the results panel instead of
+// empty sky. Pure staging: no stepping, so the clock, the log and the results
+// numbers do not move, and the frame is still the real renderer. The planet's
+// labels fall off-screen with its centre, so only the limb shows and no label
+// can end up half-hidden behind a panel.
+function reframeResults(world) {
+  const state = world.state;
+  const ship = state.ship;
+  let planet = null;
+  let best = Infinity;
+  for (const p of state.planets) {
+    const d = Math.hypot(p.pos.x - ship.pos.x, p.pos.y - ship.pos.y, p.pos.z - ship.pos.z);
+    if (d < best) { best = d; planet = p; }
+  }
+  if (!planet) return;
+  // Park close enough for a big disc, far enough to stay outside it. Keep the
+  // direction the ship already has from the planet, so the rest of the sky
+  // stays as it was; just pull the ship in, level with the world.
+  const park = planet.size + 100;
+  const dir = {
+    x: ship.pos.x - planet.pos.x,
+    y: 0,
+    z: ship.pos.z - planet.pos.z,
+  };
+  const dl = Math.hypot(dir.x, dir.y, dir.z) || 1;
+  ship.pos = {
+    x: planet.pos.x + (dir.x / dl) * park,
+    y: planet.pos.y + 20,
+    z: planet.pos.z + (dir.z / dl) * park,
+  };
+  ship.vel = { x: 0, y: 0, z: 0 };
+  ship.thrusting = false;
+  ship.braking = false;
+  ship.roll = 0;
+  // Aim the planet just off the left or right edge, cropped like a world too
+  // big for the frame. Search yaw and pitch in small steps and keep the
+  // closest, so the framing is computed, not guessed. The ship stays centred;
+  // only the planet moves.
+  const f = (H / 2) / Math.tan(((CAMERA.fov / 2) * Math.PI) / 180);
+  const targets = [{ x: -130, y: 330 }, { x: W + 130, y: 330 }];
+  let bestScore = Infinity;
+  let bestYaw = ship.yaw;
+  let bestPitch = ship.pitch;
+  for (let yaw = 0; yaw < Math.PI * 2; yaw += Math.PI / 36) {
+    for (let pitch = -0.2; pitch <= 0.2001; pitch += 0.05) {
+      ship.yaw = yaw;
+      ship.pitch = pitch;
+      const basis = basisFor(world, 1);
+      const d = {
+        x: planet.pos.x - basis.camPos.x,
+        y: planet.pos.y - basis.camPos.y,
+        z: planet.pos.z - basis.camPos.z,
+      };
+      const z = d.x * basis.fwd.x + d.y * basis.fwd.y + d.z * basis.fwd.z;
+      if (z < CAMERA.near) continue;
+      const x = d.x * basis.right.x + d.y * basis.right.y + d.z * basis.right.z;
+      const y = d.x * basis.up.x + d.y * basis.up.y + d.z * basis.up.z;
+      const s = f / z;
+      const sx = W / 2 + x * s;
+      const sy = H / 2 - y * s;
+      const r = planet.size * s;
+      if (r < 150) continue;
+      for (const t of targets) {
+        const score = Math.hypot(sx - t.x, sy - t.y);
+        if (score < bestScore) {
+          bestScore = score;
+          bestYaw = yaw;
+          bestPitch = pitch;
+        }
+      }
+    }
+  }
+  ship.yaw = bestYaw;
+  ship.pitch = bestPitch;
+}
+
 /**
  * Set `world` to the named scene and return the screen to draw over it.
  * start: the title moment, ship leaving the station. approach: mid-scan at the first
@@ -265,7 +343,10 @@ export function stageShot(name, world) {
     if (name === 'complete' && (events & EVENT_COMPLETE)) break;
     if (state.over) break;
   }
-  if (name === 'complete' && state.complete) return { screen: SCREEN_COMPLETE };
+  if (name === 'complete' && state.complete) {
+    reframeResults(world);
+    return { screen: SCREEN_COMPLETE };
+  }
   return { screen: SCREEN_PLAY };
 }
 
