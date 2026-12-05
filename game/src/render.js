@@ -47,11 +47,50 @@ export function createRenderer(canvas) {
       warm: skyRng() > 0.72,
     });
   }
+  // A milky-way band: hundreds of faint stars clustered along one great circle,
+  // plus a few dozen big bright stars, so empty sky still has depth and texture.
+  // Layered stars at different sizes are depth for free.
+  const bandNormal = randomDirection(skyRng);
+  const bandStars = [];
+  for (let i = 0; i < 520; i += 1) {
+    const d = randomDirection(skyRng);
+    const along = d.x * bandNormal.x + d.y * bandNormal.y + d.z * bandNormal.z;
+    const px = d.x - bandNormal.x * along;
+    const py = d.y - bandNormal.y * along;
+    const pz = d.z - bandNormal.z * along;
+    const l = Math.hypot(px, py, pz) || 1;
+    const spread = (skyRng() - 0.5) * 0.35;
+    bandStars.push({
+      pos: {
+        x: (px / l + bandNormal.x * spread) * FIELD.starRadius,
+        y: (py / l + bandNormal.y * spread) * FIELD.starRadius,
+        z: (pz / l + bandNormal.z * spread) * FIELD.starRadius,
+      },
+      size: 0.4 + skyRng() * 0.9,
+      twinkle: skyRng() * Math.PI * 2,
+      warm: skyRng() > 0.6,
+    });
+  }
+  const brightStars = [];
+  for (let i = 0; i < 46; i += 1) {
+    const d = randomDirection(skyRng);
+    brightStars.push({
+      pos: { x: d.x * FIELD.starRadius, y: d.y * FIELD.starRadius, z: d.z * FIELD.starRadius },
+      size: 2.2 + skyRng() * 1.6,
+      twinkle: skyRng() * Math.PI * 2,
+      warm: skyRng() > 0.5,
+    });
+  }
+  // Seven nebulae in varied hues, stronger than before: the sky should read as
+  // deep, coloured space even where no planet is in frame.
   const nebulae = [
     { dir: randomDirection(skyRng), radius: 2600, color: '88, 60, 160' },
     { dir: randomDirection(skyRng), radius: 3200, color: '30, 90, 130' },
     { dir: randomDirection(skyRng), radius: 2100, color: '150, 60, 80' },
     { dir: randomDirection(skyRng), radius: 2800, color: '40, 110, 90' },
+    { dir: randomDirection(skyRng), radius: 2400, color: '200, 90, 40' },
+    { dir: randomDirection(skyRng), radius: 3000, color: '60, 40, 140' },
+    { dir: randomDirection(skyRng), radius: 1900, color: '20, 130, 110' },
   ].map((n) => ({ pos: { x: n.dir.x * FIELD.starRadius, y: n.dir.y * FIELD.starRadius, z: n.dir.z * FIELD.starRadius }, radius: n.radius, color: n.color }));
 
   // Ship model, ship-local space: x right, y up, z forward.
@@ -106,7 +145,7 @@ export function createRenderer(canvas) {
     }
     // Atmosphere glow.
     const glow = ctx.createRadialGradient(c.x, c.y, r * 0.7, c.x, c.y, r * 1.7);
-    glow.addColorStop(0, hexA(planet.colors[2], 0.28));
+    glow.addColorStop(0, hexA(planet.colors[2], 0.38));
     glow.addColorStop(1, hexA(planet.colors[2], 0));
     ctx.fillStyle = glow;
     ctx.beginPath();
@@ -123,8 +162,8 @@ export function createRenderer(canvas) {
     base.addColorStop(1, planet.colors[2]);
     ctx.fillStyle = base;
     ctx.fillRect(c.x - r, c.y - r, r * 2, r * 2);
-    // Bands.
-    ctx.globalAlpha = 0.35;
+    // Bands, stronger than before so each world reads as its own place.
+    ctx.globalAlpha = 0.5;
     for (let i = 0; i < 4; i += 1) {
       const by = c.y - r + ((i + 0.5) / 4) * r * 2;
       const bandH = r * (0.16 + 0.05 * ((i * 7) % 3));
@@ -132,6 +171,78 @@ export function createRenderer(canvas) {
       ctx.fillRect(c.x - r, by - bandH / 2, r * 2, bandH);
     }
     ctx.globalAlpha = 1;
+    // Surface features: each world gets its own markings, clipped to the disc.
+    if (planet.name === 'Cinder') {
+      // Glowing lava cracks: a wide dim stroke with a bright hot core.
+      ctx.lineCap = 'round';
+      const crack = (pts, width, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = Math.max(1, width);
+        ctx.beginPath();
+        ctx.moveTo(c.x + pts[0][0] * r, c.y + pts[0][1] * r);
+        for (let i = 1; i < pts.length; i += 1) ctx.lineTo(c.x + pts[i][0] * r, c.y + pts[i][1] * r);
+        ctx.stroke();
+      };
+      crack([[-0.7, -0.3], [-0.3, 0.1], [0.1, -0.2], [0.5, 0.3]], r * 0.10, 'rgba(255,90,20,0.55)');
+      crack([[-0.7, -0.3], [-0.3, 0.1], [0.1, -0.2], [0.5, 0.3]], r * 0.045, 'rgba(255,200,90,0.9)');
+      crack([[-0.2, 0.6], [0.2, 0.3], [0.6, 0.55]], r * 0.08, 'rgba(255,90,20,0.5)');
+      crack([[-0.2, 0.6], [0.2, 0.3], [0.6, 0.55]], r * 0.035, 'rgba(255,200,90,0.9)');
+      crack([[0.3, -0.7], [0.5, -0.4], [0.75, -0.55]], r * 0.07, 'rgba(255,90,20,0.5)');
+    } else if (planet.name === 'Verdant') {
+      // White cloud swirls over the ocean.
+      ctx.strokeStyle = 'rgba(255,255,255,0.55)';
+      ctx.lineCap = 'round';
+      const cloud = (cx, cy, rr, a0, a1) => {
+        ctx.lineWidth = Math.max(1.5, r * 0.07);
+        ctx.beginPath();
+        ctx.arc(c.x + cx * r, c.y + cy * r, rr * r, a0, a1);
+        ctx.stroke();
+      };
+      cloud(-0.3, -0.25, 0.28, 0.3, 2.4);
+      cloud(0.35, 0.15, 0.22, 3.6, 5.6);
+      cloud(0.0, 0.5, 0.18, 0.6, 2.8);
+      cloud(-0.55, 0.4, 0.14, 1.0, 3.4);
+    }
+    else if (planet.name === 'Aurelia') {
+      // Dune arcs in darker gold.
+      ctx.strokeStyle = 'rgba(120,70,10,0.45)';
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i += 1) {
+        ctx.lineWidth = Math.max(1.5, r * 0.06);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y + (0.55 - i * 0.28) * r, (0.55 + i * 0.12) * r, Math.PI * 1.15, Math.PI * 1.85);
+        ctx.stroke();
+      }
+    } else if (planet.name === 'Glaciem') {
+      // Ice-canyon cracks in bright blue-white.
+      ctx.strokeStyle = 'rgba(220,242,255,0.7)';
+      ctx.lineCap = 'round';
+      const iceCrack = (pts, width) => {
+        ctx.lineWidth = Math.max(1, width);
+        ctx.beginPath();
+        ctx.moveTo(c.x + pts[0][0] * r, c.y + pts[0][1] * r);
+        for (let i = 1; i < pts.length; i += 1) ctx.lineTo(c.x + pts[i][0] * r, c.y + pts[i][1] * r);
+        ctx.stroke();
+      };
+      iceCrack([[-0.6, -0.5], [-0.2, -0.1], [0.3, -0.35]], r * 0.05);
+      iceCrack([[0.1, 0.6], [0.4, 0.2], [0.7, 0.45]], r * 0.045);
+      iceCrack([[-0.4, 0.3], [-0.1, 0.55], [0.2, 0.4]], r * 0.04);
+    }
+    else if (planet.name === 'Umbra') {
+      // A pale storm swirl and a bright cloud patch on the giant.
+      ctx.strokeStyle = 'rgba(230,215,255,0.5)';
+      ctx.lineWidth = Math.max(1.5, r * 0.06);
+      ctx.beginPath();
+      ctx.arc(c.x + 0.25 * r, c.y - 0.15 * r, 0.22 * r, 0.2, 4.4);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(c.x + 0.25 * r, c.y - 0.15 * r, 0.12 * r, 0.8, 5.2);
+      ctx.stroke();
+      ctx.fillStyle = 'rgba(240,228,255,0.35)';
+      ctx.beginPath();
+      ctx.ellipse(c.x - 0.4 * r, c.y + 0.35 * r, 0.16 * r, 0.08 * r, 0.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
     // Terminator shading: bright toward the sun, dark away.
     const shade = ctx.createRadialGradient(
       c.x + lx * r * 0.9, c.y + ly * r * 0.9, r * 0.1,
@@ -251,7 +362,7 @@ export function createRenderer(canvas) {
       const r = n.radius * p.s;
       if (r < 4) continue;
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      g.addColorStop(0, `rgba(${n.color},0.20)`);
+      g.addColorStop(0, `rgba(${n.color},0.28)`);
       g.addColorStop(1, `rgba(${n.color},0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -264,6 +375,24 @@ export function createRenderer(canvas) {
       const tw = 0.75 + 0.25 * Math.sin(state.time * 2 + star.twinkle);
       ctx.globalAlpha = tw;
       circle(p, star.size, star.warm ? '#ffe9c4' : '#dfe9ff');
+    }
+    // Milky-way band: faint, so it textures the sky without shouting.
+    for (const star of bandStars) {
+      const p = project(star.pos, basis);
+      if (!p) continue;
+      const tw = 0.6 + 0.2 * Math.sin(state.time * 2 + star.twinkle);
+      ctx.globalAlpha = tw * 0.8;
+      circle(p, star.size, star.warm ? '#ffe9c4' : '#c9d8f2');
+    }
+    // Bright stars get a small halo so they read as near and brilliant.
+    for (const star of brightStars) {
+      const p = project(star.pos, basis);
+      if (!p) continue;
+      const tw = 0.8 + 0.2 * Math.sin(state.time * 2 + star.twinkle);
+      ctx.globalAlpha = tw * 0.35;
+      circle(p, star.size * 3, star.warm ? '#ffe9c4' : '#dfe9ff');
+      ctx.globalAlpha = tw;
+      circle(p, star.size, '#ffffff');
     }
     ctx.globalAlpha = 1;
 
@@ -344,11 +473,11 @@ export function createRenderer(canvas) {
           circle({ x: item.p.x + ca * r, y: item.p.y + cb * r }, Math.max(0.6, c.r * r), 'rgba(0,0,0,0.35)');
         }
       } else if (item.kind === 'crystal') {
-        const pulse = 1 + 0.18 * Math.sin(state.time * 3 + item.node.phase);
-        const r = Math.min(26, item.node.size * item.p.s * pulse);
+        const pulse = 1 + 0.25 * Math.sin(state.time * 3 + item.node.phase);
+        const r = Math.min(34, item.node.size * item.p.s * pulse);
         if (r < 0.8) continue;
         const g = ctx.createRadialGradient(item.p.x, item.p.y, 0, item.p.x, item.p.y, r * 3);
-        g.addColorStop(0, 'rgba(125,249,255,0.5)');
+        g.addColorStop(0, 'rgba(125,249,255,0.65)');
         g.addColorStop(1, 'rgba(125,249,255,0)');
         ctx.fillStyle = g;
         ctx.beginPath();

@@ -200,7 +200,17 @@ export function stageShot(name, world) {
   for (let i = 0; i < limit / STEP; i += 1) {
     const events = world.step(STEP, autopilot(world), true);
     if (name === 'approach' && state.scan && state.scan.progress > 0.35) break;
-    if (name === 'harvest' && state.crystals >= 12 && state.stats.scans >= 1) break;
+    if (name === 'harvest' && state.crystals >= 14 && state.stats.scans >= 1) {
+      // Wait until the ship is inside a dense crystal field, so the frame
+      // shows the harvest instead of empty space.
+      let near = 0;
+      for (const node of state.crystalNodes) {
+        if (!node.active) continue;
+        const d = Math.hypot(node.pos.x - state.ship.pos.x, node.pos.y - state.ship.pos.y, node.pos.z - state.ship.pos.z);
+        if (d < 550) near += 1;
+      }
+      if (near >= 6) break;
+    }
     if (name === 'complete' && (events & EVENT_COMPLETE)) break;
     if (state.over) break;
   }

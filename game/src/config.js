@@ -36,32 +36,32 @@ export const PLANETS = [
   {
     name: 'Cinder', orbit: 950, size: 72, period: 260,
     colors: ['#7a1f0d', '#c33d12', '#ff7a2f', '#ffd27a'],
-    resource: 'Magma crystals', flavor: 'a lava world, rivers of molten rock under black basalt',
-    find: 'Volcanic vents rich in magma crystals. Landing beacons would hold here.',
+    resource: 'Magma crystals', flavor: 'a lava world of molten rivers',
+    find: 'Magma crystals in the volcanic vents.',
   },
   {
     name: 'Verdant', orbit: 1450, size: 96, period: 340,
     colors: ['#0b3d3a', '#14655a', '#2fae8f', '#bfe8c9'],
-    resource: 'Bio samples', flavor: 'an ocean world, green shallows and drifting kelp forests',
-    find: 'Shallow seas full of drifting life. Bio samples unlike anything in the archive.',
+    resource: 'Bio samples', flavor: 'an ocean world of green shallows',
+    find: 'Bio samples unlike anything in the archive.',
   },
   {
     name: 'Aurelia', orbit: 1950, size: 82, period: 430,
     colors: ['#6b4a12', '#b98a2e', '#e8b64c', '#ffe9a8'],
-    resource: 'Solar shards', flavor: 'a golden desert world, dunes that glitter at noon',
-    find: 'Dune fields glittering with solar shards. The sand itself stores light.',
+    resource: 'Solar shards', flavor: 'a golden desert world, glittering dunes',
+    find: 'Solar shards glittering in the dunes.',
   },
   {
     name: 'Glaciem', orbit: 2550, size: 86, period: 520,
     colors: ['#274b63', '#5d8fb0', '#a8d0e6', '#eef7ff'],
-    resource: 'Ice cores', flavor: 'an ice world, frozen seas cracked into blue canyons',
-    find: 'Blue canyon ice, pure enough to drink. Ice cores cut clean from the shelf.',
+    resource: 'Ice cores', flavor: 'an ice world of frozen blue canyons',
+    find: 'Ice cores cut clean from the shelf.',
   },
   {
     name: 'Umbra', orbit: 3200, size: 132, period: 640,
     colors: ['#2a1b4d', '#5b3a8e', '#8f6cc0', '#d9c8f5'],
-    resource: 'Void spores', flavor: 'a ringed giant, purple storms rolling under a thin ring',
-    find: 'Storms that never end, and void spores riding the ring. Worth the long flight.',
+    resource: 'Void spores', flavor: 'a ringed giant under purple storms',
+    find: 'Void spores riding the ring.',
   },
 ];
 

@@ -52,7 +52,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 }
 .log-title { font-size: 11px; letter-spacing: 0.18em; color: #8fd8ff; font-weight: 800; margin-bottom: 4px; }
 #logList { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.45; }
-#logList li { color: #c9d8f2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#logList li { color: #c9d8f2; white-space: normal; }
 #logList li:first-child { color: #ffffff; font-weight: 600; }
 
 /* ---------- Overlays ---------- */
@@ -92,6 +92,9 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 /* On the results screen the gameplay log box and prompt bar would collide with the
  * results log panel, so they stay hidden there. */
 #wrap.on-results #logBox, #wrap.on-results #promptBar { display: none; }
+/* On the results screen the HUD (resources, clock, radar) sits above the dimming
+ * overlay so the resource figures stay crisp in the screenshot. */
+#wrap.on-results #hud { z-index: 3; }
 .controls p { margin: 4px 0; }
 .controls b { color: #ffffff; }
 #resultTable {
@@ -112,7 +115,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
   content: "SURVEY LOG"; display: block; font-size: 11px; letter-spacing: 0.18em;
   color: #8fd8ff; font-weight: 800; margin-bottom: 4px;
 }
-#resultLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#resultLog li { white-space: normal; }
 
 #soundBtn {
   position: absolute; right: 14px; bottom: 14px; z-index: 5; cursor: pointer;
