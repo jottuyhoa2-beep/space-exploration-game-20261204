@@ -17,7 +17,7 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 #hud { position: absolute; inset: 0; pointer-events: none; font-size: 14px; }
 #resources {
   position: absolute; top: 14px; left: 14px; width: 268px;
-  background: rgba(4, 10, 26, 0.72); border: 1px solid rgba(125, 180, 255, 0.35);
+  background: rgba(2, 6, 18, 0.88); border: 1px solid rgba(125, 180, 255, 0.35);
   border-radius: 8px; padding: 10px 12px;
 }
 .res-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
@@ -25,6 +25,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 .meter { flex: 1; height: 10px; background: rgba(255, 255, 255, 0.12); border-radius: 5px; overflow: hidden; }
 .bar { height: 100%; width: 100%; background: linear-gradient(90deg, #37c8e8, #7df9ff); border-radius: 5px; }
 .bar.low { background: linear-gradient(90deg, #e83c2a, #ff7a3c); }
+#fuelBar { background: linear-gradient(90deg, #ff8a2f, #ffc46a); }
+#fuelBar.low { background: linear-gradient(90deg, #e83c2a, #ff7a3c); }
 #hullBar { background: linear-gradient(90deg, #7dd069, #b8f79a); }
 #hullBar.low { background: linear-gradient(90deg, #e83c2a, #ff7a3c); }
 .res-line { margin-top: 5px; font-weight: 600; }
@@ -32,13 +34,30 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 
 #clockBox {
   position: absolute; top: 14px; right: 14px; text-align: right;
-  background: rgba(4, 10, 26, 0.72); border: 1px solid rgba(125, 180, 255, 0.35);
+  background: rgba(2, 6, 18, 0.88); border: 1px solid rgba(125, 180, 255, 0.35);
   border-radius: 8px; padding: 10px 12px;
 }
 #clockText { font-size: 24px; font-weight: 800; letter-spacing: 0.06em; }
 #speedText { font-size: 13px; color: #9fb2d8; margin: 2px 0 8px; }
-#radar { display: block; border-radius: 4px; }
+#surveyDots { font-size: 16px; letter-spacing: 0.22em; margin: 2px 0 6px; }
+#surveyDots .dot { color: rgba(223, 233, 255, 0.35); }
+#surveyDots .dot.on { color: #7dff9a; }
 #targetText { margin-top: 8px; font-size: 12.5px; font-weight: 600; color: #ffd76a; }
+/* Mission countdown, fixed top center so the clock is impossible to miss. */
+#missionClock {
+  position: absolute; top: 14px; left: 50%; transform: translateX(-50%);
+  background: rgba(2, 6, 18, 0.88); border: 1px solid rgba(255, 196, 106, 0.5);
+  border-radius: 8px; padding: 8px 16px; font-size: 22px; font-weight: 800;
+  letter-spacing: 0.08em; color: #ffd76a; white-space: nowrap;
+}
+/* Radar, fixed bottom right so the four HUD zones stay in fixed corners. */
+#radarBox {
+  position: absolute; right: 14px; bottom: 56px; width: 170px;
+  background: rgba(2, 6, 18, 0.88); border: 1px solid rgba(125, 180, 255, 0.35);
+  border-radius: 8px; padding: 8px 10px 10px; text-align: center;
+}
+#radarBox .radar-title { font-size: 11px; letter-spacing: 0.18em; color: #8fd8ff; font-weight: 800; margin-bottom: 6px; }
+#radar { display: block; border-radius: 4px; }
 
 #promptBar {
   position: absolute; bottom: 16px; left: 50%; transform: translateX(-50%);
@@ -54,6 +73,10 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
 #logList { list-style: none; margin: 0; padding: 0; font-size: 12.5px; line-height: 1.45; }
 #logList li { color: #c9d8f2; white-space: normal; }
 #logList li:first-child { color: #ffffff; font-weight: 600; }
+/* Log line kinds: pickups read yellow, warnings orange-red, so a glance at the
+ * log tells the story of the flight. */
+#logList li.log-pickup, #resultLog li.log-pickup { color: #ffd76a; }
+#logList li.log-warn, #resultLog li.log-warn { color: #ff8a5c; }
 
 /* ---------- Overlays ---------- */
 .overlay {
@@ -85,24 +108,26 @@ body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color: #df
  * no row (Top speed included) ever sits on a bright glow behind it. */
 #results {
   justify-content: flex-start; padding: 36px 24px 24px;
-  background: linear-gradient(180deg, rgba(2, 5, 16, 0.70), rgba(2, 5, 16, 0.52) 40%, rgba(2, 5, 16, 0.30) 55%, rgba(2, 5, 16, 0.30) 72%, rgba(2, 5, 16, 0.58));
+  background: linear-gradient(180deg, rgba(2, 5, 16, 0.55), rgba(2, 5, 16, 0.38) 40%, rgba(2, 5, 16, 0.22) 55%, rgba(2, 5, 16, 0.22) 72%, rgba(2, 5, 16, 0.45));
 }
 #results .log-title { display: none; }
 #results #againBtn { position: absolute; left: 50%; transform: translateX(-50%); bottom: 16px; }
 /* On the results screen the gameplay log box and prompt bar would collide with the
- * results log panel, so they stay hidden there. */
-#wrap.on-results #logBox, #wrap.on-results #promptBar { display: none; }
+ * results log panel, so they stay hidden there. The top-center mission clock
+ * would sit on top of the SURVEY COMPLETE title, so it hides too; the clock
+ * stays visible in the top-right clock box. */
+#wrap.on-results #logBox, #wrap.on-results #promptBar, #wrap.on-results #missionClock { display: none; }
 /* On the results screen the HUD (resources, clock, radar) sits above the dimming
  * overlay so the resource figures stay crisp in the screenshot. */
 #wrap.on-results #hud { z-index: 3; }
 .controls p { margin: 4px 0; }
 .controls b { color: #ffffff; }
 #resultTable {
-  border-collapse: collapse; margin: 6px 0 14px; font-size: 16px;
-  background: rgba(4, 10, 26, 0.85); border: 1px solid rgba(125, 180, 255, 0.30);
-  border-radius: 10px; padding: 10px 14px;
+  border-collapse: collapse; margin: 6px 0 14px; font-size: 20px;
+  background: rgba(4, 10, 26, 0.88); border: 1px solid rgba(125, 180, 255, 0.30);
+  border-radius: 10px; padding: 12px 16px;
 }
-#resultTable td { padding: 5px 16px; text-align: left; }
+#resultTable td { padding: 7px 20px; text-align: left; }
 #resultTable td:first-child { color: #9fb2d8; }
 #resultTable td:last-child { font-weight: 800; color: #ffffff; text-align: right; }
 #resultLog {

@@ -3,7 +3,7 @@
 // the target, thrust when lined up, brake when close or fast, scan when in range and
 // slow, refuel at the station when low), so the frame is what a real game looks like
 // and the same seed always gives the same frame.
-import { SHIP, STEP } from './config.js';
+import { CAMERA, H, SHIP, STEP, W } from './config.js';
 import { EVENT_COMPLETE, forwardOf } from './world.js';
 import { SCREEN_COMPLETE, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
@@ -24,6 +24,51 @@ function clamp(v, lo, hi) {
 
 function length(v) {
   return Math.sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+}
+
+// Screen projection for staging decisions: the same camera math main.js uses,
+// so a staged frame is judged the way it will actually render.
+function basisFor(world, zoom) {
+  const base = world.cameraBasis(zoom);
+  const sub2 = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: a.z - b.z });
+  const cross2 = (a, b) => ({
+    x: a.y * b.z - a.z * b.y,
+    y: a.z * b.x - a.x * b.z,
+    z: a.x * b.y - a.y * b.x,
+  });
+  const norm = (a) => {
+    const l = Math.sqrt(a.x * a.x + a.y * a.y + a.z * a.z) || 1;
+    return { x: a.x / l, y: a.y / l, z: a.z / l };
+  };
+  const fwd = norm(sub2(base.look, base.camPos));
+  const right = norm(cross2(fwd, base.up));
+  const up = cross2(right, fwd);
+  return { camPos: base.camPos, fwd, right, up };
+}
+
+/** How many planets show as a real disc inside the frame. Used to stage shots
+ *  with more than one world in view, so a frame reads as a system to explore. */
+function planetsOnScreen(world, zoom) {
+  const basis = basisFor(world, zoom);
+  const f = (H / 2) / Math.tan(((CAMERA.fov / 2) * Math.PI) / 180);
+  let count = 0;
+  for (const planet of world.state.planets) {
+    const d = {
+      x: planet.pos.x - basis.camPos.x,
+      y: planet.pos.y - basis.camPos.y,
+      z: planet.pos.z - basis.camPos.z,
+    };
+    const z = d.x * basis.fwd.x + d.y * basis.fwd.y + d.z * basis.fwd.z;
+    if (z < CAMERA.near) continue;
+    const x = d.x * basis.right.x + d.y * basis.right.y + d.z * basis.right.z;
+    const y = d.x * basis.up.x + d.y * basis.up.y + d.z * basis.up.z;
+    const s = f / z;
+    const sx = W / 2 + x * s;
+    const sy = H / 2 - y * s;
+    const r = planet.size * s;
+    if (r >= 8 && sx > 40 && sx < W - 40 && sy > 40 && sy < H - 40) count += 1;
+  }
+  return count;
 }
 
 /** Where the autopilot wants to go next: station when fuel is low, else the nearest
@@ -189,8 +234,11 @@ export function stageShot(name, world) {
   if (name !== 'approach' && name !== 'harvest' && name !== 'complete') {
     // The title moment: a slow cruise toward the nearest planet, never scanning, so
     // the frame shows the ship in open space with a world ahead and nothing charted.
+    // Stop early on a frame with two worlds in view, so the title reads as a
+    // system to explore instead of one planet in empty space.
     for (let i = 0; i < START_SECONDS / STEP; i += 1) {
       world.step(STEP, autopilot(world, { scan: false, maxSpeed: 160 }), true);
+      if (i > 0 && i % 15 === 0 && planetsOnScreen(world, 0.75) >= 2) break;
     }
     return { screen: SCREEN_TITLE };
   }
@@ -202,14 +250,17 @@ export function stageShot(name, world) {
     if (name === 'approach' && state.scan && state.scan.progress > 0.35) break;
     if (name === 'harvest' && state.crystals >= 14 && state.stats.scans >= 1) {
       // Wait until the ship is inside a dense crystal field, so the frame
-      // shows the harvest instead of empty space.
+      // shows the harvest instead of empty space, and until a second world is
+      // in view, so the frame reads as a system. Fall back to the frame at
+      // 30 crystals or after 170 s, so staging can never get stuck hunting
+      // for a second planet that never lines up.
       let near = 0;
       for (const node of state.crystalNodes) {
         if (!node.active) continue;
         const d = Math.hypot(node.pos.x - state.ship.pos.x, node.pos.y - state.ship.pos.y, node.pos.z - state.ship.pos.z);
         if (d < 550) near += 1;
       }
-      if (near >= 6) break;
+      if (near >= 6 && (planetsOnScreen(world, 1) >= 2 || state.crystals >= 30 || i * STEP > 170)) break;
     }
     if (name === 'complete' && (events & EVENT_COMPLETE)) break;
     if (state.over) break;

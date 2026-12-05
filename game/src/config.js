@@ -35,13 +35,13 @@ export const SUN = { name: 'Solara', radius: 230, color: '#ffb347', core: '#fff3
 export const PLANETS = [
   {
     name: 'Cinder', orbit: 950, size: 72, period: 260,
-    colors: ['#7a1f0d', '#c33d12', '#ff7a2f', '#ffd27a'],
+    colors: ['#0d0505', '#2a0a06', '#6b1a08', '#ff8a2f'],
     resource: 'Magma crystals', flavor: 'a lava world of molten rivers',
     find: 'Magma crystals in the volcanic vents.',
   },
   {
     name: 'Verdant', orbit: 1450, size: 96, period: 340,
-    colors: ['#0b3d3a', '#14655a', '#2fae8f', '#bfe8c9'],
+    colors: ['#0a2e4d', '#14608a', '#2fae8f', '#bfe8c9'],
     resource: 'Bio samples', flavor: 'an ocean world of green shallows',
     find: 'Bio samples unlike anything in the archive.',
   },
@@ -58,7 +58,7 @@ export const PLANETS = [
     find: 'Ice cores cut clean from the shelf.',
   },
   {
-    name: 'Umbra', orbit: 3200, size: 132, period: 640,
+    name: 'Umbra', orbit: 3200, size: 148, period: 640,
     colors: ['#2a1b4d', '#5b3a8e', '#8f6cc0', '#d9c8f5'],
     resource: 'Void spores', flavor: 'a ringed giant under purple storms',
     find: 'Void spores riding the ring.',

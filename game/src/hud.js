@@ -13,6 +13,8 @@ export function createHud(renderer) {
   const crystalText = el('crystalText');
   const chartText = el('chartText');
   const clockText = el('clockText');
+  const missionClock = el('missionClock');
+  const surveyDots = el('surveyDots');
   const speedText = el('speedText');
   const targetText = el('targetText');
   const promptText = el('promptText');
@@ -51,11 +53,18 @@ export function createHud(renderer) {
     fuelBar.className = state.fuel < 25 ? 'bar low' : 'bar';
     setBar(hullBar, 'hullBar', (state.hull / MISSION.hullMax) * 100);
     set(hullText, 'hull', `HULL ${Math.round(state.hull)}%`);
-    hullBar.className = state.hull < 30 ? 'bar low' : 'bar';
+    hullBar.className = state.hull < 50 ? 'bar low' : 'bar';
     set(crystalText, 'crystals', `◆ ${state.crystals} / ${MISSION.crystalsToCollect} crystals`);
     const charted = state.charted.filter(Boolean).length;
     set(chartText, 'chart', `◎ ${charted} / ${MISSION.planetsToChart} planets charted`);
     set(clockText, 'clock', `T-${formatTime(state.timeLeft)}`);
+    set(missionClock, 'missionClock', `T-${formatTime(state.timeLeft)}`);
+    // Survey progress as five dots: green filled once charted, hollow before.
+    const dots = PLANETS.map((p, i) => `<span class="dot${state.charted[i] ? ' on' : ''}">●</span>`).join('');
+    if (seen.dots !== dots) {
+      seen.dots = dots;
+      surveyDots.innerHTML = dots;
+    }
     const speed = Math.hypot(ship.vel.x, ship.vel.y, ship.vel.z);
     set(speedText, 'speed', `${Math.round(speed * 0.9)} u/s`);
     const sampleCount = Object.values(state.samples).reduce((a, b) => a + b, 0);
@@ -77,7 +86,9 @@ export function createHud(renderer) {
       set(promptText, 'prompt', 'Gather the remaining crystals');
     }
 
-    // Discovery log: newest first, five visible.
+    // Discovery log: newest first, five visible. Each line starts with the
+    // planet name and one vivid sentence, and carries its kind as a class so
+    // pickups read yellow and warnings orange-red.
     const items = state.log.slice(0, 5);
     const key = items.map((e) => `${e.t.toFixed(1)}${e.text}`).join('|');
     if (seen.log !== key) {
@@ -86,6 +97,7 @@ export function createHud(renderer) {
       for (const entry of items) {
         const li = document.createElement('li');
         li.textContent = `T+${formatTime(entry.t)} — ${entry.text}`;
+        if (entry.kind) li.className = `log-${entry.kind}`;
         logList.appendChild(li);
       }
     }

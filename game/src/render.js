@@ -49,30 +49,60 @@ export function createRenderer(canvas) {
   }
   // A milky-way band: hundreds of faint stars clustered along one great circle,
   // plus a few dozen big bright stars, so empty sky still has depth and texture.
-  // Layered stars at different sizes are depth for free.
+  // Layered stars at different sizes are depth for free. A great circle always
+  // crosses the sky as a straight band, so the band reads as a galaxy arm from
+  // every direction the camera looks.
   const bandNormal = randomDirection(skyRng);
   const bandStars = [];
-  for (let i = 0; i < 520; i += 1) {
+  for (let i = 0; i < 900; i += 1) {
     const d = randomDirection(skyRng);
     const along = d.x * bandNormal.x + d.y * bandNormal.y + d.z * bandNormal.z;
     const px = d.x - bandNormal.x * along;
     const py = d.y - bandNormal.y * along;
     const pz = d.z - bandNormal.z * along;
     const l = Math.hypot(px, py, pz) || 1;
-    const spread = (skyRng() - 0.5) * 0.35;
+    const spread = (skyRng() - 0.5) * 0.42;
     bandStars.push({
       pos: {
         x: (px / l + bandNormal.x * spread) * FIELD.starRadius,
         y: (py / l + bandNormal.y * spread) * FIELD.starRadius,
         z: (pz / l + bandNormal.z * spread) * FIELD.starRadius,
       },
-      size: 0.4 + skyRng() * 0.9,
+      size: 0.5 + skyRng() * 1.3,
       twinkle: skyRng() * Math.PI * 2,
       warm: skyRng() > 0.6,
     });
   }
+  // Galaxy-arm glow: a chain of big soft blobs along the same great circle, so
+  // the band has a luminous spine instead of bare dots. Built from an orthonormal
+  // basis around the band normal, one blob per eighth of the circle.
+  const bandRef = Math.abs(bandNormal.y) > 0.9 ? { x: 1, y: 0, z: 0 } : { x: 0, y: 1, z: 0 };
+  const bandU = normalize(cross(bandNormal, bandRef));
+  const bandV = cross(bandNormal, bandU);
+  const armColors = ['150, 100, 220', '90, 120, 230', '220, 120, 180', '120, 90, 210'];
+  const armBlobs = [];
+  for (let k = 0; k < 8; k += 1) {
+    const a = (k / 8) * Math.PI * 2 + 0.3;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    armBlobs.push({
+      pos: {
+        x: (bandU.x * ca + bandV.x * sa) * FIELD.starRadius,
+        y: (bandU.y * ca + bandV.y * sa) * FIELD.starRadius,
+        z: (bandU.z * ca + bandV.z * sa) * FIELD.starRadius,
+      },
+      radius: 2200 + skyRng() * 1000,
+      color: armColors[k % armColors.length],
+      alpha: 0.13 + skyRng() * 0.05,
+    });
+  }
+  // One hero star: a fixed bright point with a big halo, a landmark in the sky.
+  const heroDir = randomDirection(skyRng);
+  const heroStar = {
+    pos: { x: heroDir.x * FIELD.starRadius, y: heroDir.y * FIELD.starRadius, z: heroDir.z * FIELD.starRadius },
+  };
   const brightStars = [];
-  for (let i = 0; i < 46; i += 1) {
+  for (let i = 0; i < 60; i += 1) {
     const d = randomDirection(skyRng);
     brightStars.push({
       pos: { x: d.x * FIELD.starRadius, y: d.y * FIELD.starRadius, z: d.z * FIELD.starRadius },
@@ -91,10 +121,13 @@ export function createRenderer(canvas) {
     { dir: randomDirection(skyRng), radius: 2400, color: '200, 90, 40' },
     { dir: randomDirection(skyRng), radius: 3000, color: '60, 40, 140' },
     { dir: randomDirection(skyRng), radius: 1900, color: '20, 130, 110' },
-  ].map((n) => ({ pos: { x: n.dir.x * FIELD.starRadius, y: n.dir.y * FIELD.starRadius, z: n.dir.z * FIELD.starRadius }, radius: n.radius, color: n.color }));
+  ].map((n) => ({ pos: { x: n.dir.x * FIELD.starRadius, y: n.dir.y * FIELD.starRadius, z: n.dir.z * FIELD.starRadius }, radius: n.radius, color: n.color, alpha: 0.28 })).concat(armBlobs);
 
-  // Ship model, ship-local space: x right, y up, z forward.
-  const SHIP_VERTS = {
+  // Ship model, ship-local space: x right, y up, z forward. The model is drawn
+  // 1.15x so the Lumen reads bigger in frame; the collision radius is unchanged.
+  const SHIP_SCALE = 1.15;
+  const SHIP_VERTS = {};
+  for (const [k, v] of Object.entries({
     nose: { x: 0, y: 1, z: 19 },
     cockpit: { x: 0, y: 4.5, z: 7 },
     tail: { x: 0, y: 2, z: -14 },
@@ -104,7 +137,9 @@ export function createRenderer(canvas) {
     rightRoot: { x: 5, y: 0, z: -11 },
     leftEngine: { x: -4, y: 0.5, z: -14 },
     rightEngine: { x: 4, y: 0.5, z: -14 },
-  };
+  })) {
+    SHIP_VERTS[k] = { x: v.x * SHIP_SCALE, y: v.y * SHIP_SCALE, z: v.z * SHIP_SCALE };
+  }
 
   function project(p, basis) {
     const d = sub(p, basis.camPos);
@@ -143,10 +178,12 @@ export function createRenderer(canvas) {
       lx = dx / l;
       ly = dy / l;
     }
-    // Atmosphere glow.
+    // Atmosphere glow. Cinder's glow is the hot orange of its lava, not the dark
+    // red of its crust, so the lava world lights the space around it.
+    const glowColor = planet.name === 'Cinder' ? planet.colors[3] : planet.colors[2];
     const glow = ctx.createRadialGradient(c.x, c.y, r * 0.7, c.x, c.y, r * 1.7);
-    glow.addColorStop(0, hexA(planet.colors[2], 0.38));
-    glow.addColorStop(1, hexA(planet.colors[2], 0));
+    glow.addColorStop(0, hexA(glowColor, 0.38));
+    glow.addColorStop(1, hexA(glowColor, 0));
     ctx.fillStyle = glow;
     ctx.beginPath();
     ctx.arc(c.x, c.y, r * 1.7, 0, Math.PI * 2);
@@ -189,7 +226,21 @@ export function createRenderer(canvas) {
       crack([[-0.2, 0.6], [0.2, 0.3], [0.6, 0.55]], r * 0.035, 'rgba(255,200,90,0.9)');
       crack([[0.3, -0.7], [0.5, -0.4], [0.75, -0.55]], r * 0.07, 'rgba(255,90,20,0.5)');
     } else if (planet.name === 'Verdant') {
-      // White cloud swirls over the ocean.
+      // Green continents on the blue ocean, then white cloud swirls above them.
+      ctx.fillStyle = 'rgba(46,174,95,0.85)';
+      ctx.beginPath();
+      ctx.ellipse(c.x - 0.35 * r, c.y - 0.1 * r, 0.3 * r, 0.2 * r, 0.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(c.x + 0.4 * r, c.y + 0.3 * r, 0.24 * r, 0.15 * r, -0.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.ellipse(c.x + 0.1 * r, c.y - 0.55 * r, 0.2 * r, 0.12 * r, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(76,200,120,0.7)';
+      ctx.beginPath();
+      ctx.ellipse(c.x - 0.1 * r, c.y + 0.55 * r, 0.18 * r, 0.1 * r, 0.9, 0, Math.PI * 2);
+      ctx.fill();
       ctx.strokeStyle = 'rgba(255,255,255,0.55)';
       ctx.lineCap = 'round';
       const cloud = (cx, cy, rr, a0, a1) => {
@@ -242,6 +293,21 @@ export function createRenderer(canvas) {
       ctx.beginPath();
       ctx.ellipse(c.x - 0.4 * r, c.y + 0.35 * r, 0.16 * r, 0.08 * r, 0.4, 0, Math.PI * 2);
       ctx.fill();
+      // A second storm swirl low on the disc, and a pale storm band across it,
+      // so the giant reads as weather, not a flat purple ball.
+      ctx.strokeStyle = 'rgba(200,170,255,0.45)';
+      ctx.lineWidth = Math.max(1.5, r * 0.05);
+      ctx.beginPath();
+      ctx.arc(c.x - 0.3 * r, c.y + 0.25 * r, 0.16 * r, 0.5, 4.8);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(c.x - 0.3 * r, c.y + 0.25 * r, 0.08 * r, 1.2, 5.4);
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(230,215,255,0.35)';
+      ctx.lineWidth = Math.max(1, r * 0.04);
+      ctx.beginPath();
+      ctx.arc(c.x, c.y - 0.55 * r, 0.85 * r, Math.PI * 1.15, Math.PI * 1.85);
+      ctx.stroke();
     }
     // Terminator shading: bright toward the sun, dark away.
     const shade = ctx.createRadialGradient(
@@ -271,17 +337,14 @@ export function createRenderer(canvas) {
       ctx.stroke();
       ctx.restore();
     }
-    // Charted marker.
+    // Charted marker: a green ring only. The name and the SURVEYED line are
+    // drawn with the other planet labels, below the disc.
     if (planet.charted) {
       ctx.strokeStyle = '#7dff9a';
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.arc(c.x, c.y, r + 9, 0, Math.PI * 2);
       ctx.stroke();
-      ctx.fillStyle = '#7dff9a';
-      ctx.font = 'bold 13px system-ui, sans-serif';
-      ctx.textAlign = 'center';
-      ctx.fillText('✓ CHARTED', c.x, c.y - r - 14);
     }
   }
 
@@ -314,13 +377,15 @@ export function createRenderer(canvas) {
       ctx.stroke();
     };
     // Rear faces first, nose last: the camera sits behind the ship.
-    poly([P.leftTip, P.leftRoot, P.tail], '#5d6b82');
-    poly([P.rightTip, P.tail, P.rightRoot], '#6d7c94');
-    poly([P.leftTip, P.tail, P.nose], '#8b98ad');
-    poly([P.tail, P.rightTip, P.nose], '#7c8aa0');
-    poly([P.nose, P.cockpit, P.leftTip], '#e6edf7');
-    poly([P.nose, P.rightTip, P.cockpit], '#c3cfdf');
-    poly([P.cockpit, P.tail, P.nose], '#aebdd2');
+    // White hull with an orange spine, so the Lumen pops against dark space
+    // instead of blending into grey planets and black sky.
+    poly([P.leftTip, P.leftRoot, P.tail], '#8a94a8');
+    poly([P.rightTip, P.tail, P.rightRoot], '#97a2b6');
+    poly([P.leftTip, P.tail, P.nose], '#d7dee9');
+    poly([P.tail, P.rightTip, P.nose], '#c3cedd');
+    poly([P.nose, P.cockpit, P.leftTip], '#f8fafc');
+    poly([P.nose, P.rightTip, P.cockpit], '#eef2f7');
+    poly([P.cockpit, P.tail, P.nose], '#ff7a2f');
     // Canopy.
     circle(P.cockpit, Math.min(11, Math.max(2, 1.4 * P.cockpit.s)), '#7df9ff');
     // Wing tip lights.
@@ -338,16 +403,52 @@ export function createRenderer(canvas) {
       ctx.arc(e.x, e.y, 16 * flame + 6, 0, Math.PI * 2);
       ctx.fill();
     }
+    // Long flame trail: an elongated flame triangle behind each engine, plus a
+    // dotted trajectory fading behind the tail, so the ship always shows where
+    // it came from and which way it is flying.
+    {
+      const dx = P.tail.x - P.nose.x;
+      const dy = P.tail.y - P.nose.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      const ux = dx / dl;
+      const uy = dy / dl;
+      const px = -uy;
+      const py = ux;
+      const flameLen = ship.thrusting ? 46 : 16;
+      for (const e of [P.leftEngine, P.rightEngine]) {
+        ctx.fillStyle = 'rgba(255,140,50,0.85)';
+        ctx.beginPath();
+        ctx.moveTo(e.x + px * 5, e.y + py * 5);
+        ctx.lineTo(e.x - px * 5, e.y - py * 5);
+        ctx.lineTo(e.x + ux * flameLen, e.y + uy * flameLen);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = 'rgba(255,220,120,0.95)';
+        ctx.beginPath();
+        ctx.moveTo(e.x + px * 2.5, e.y + py * 2.5);
+        ctx.lineTo(e.x - px * 2.5, e.y - py * 2.5);
+        ctx.lineTo(e.x + ux * flameLen * 0.6, e.y + uy * flameLen * 0.6);
+        ctx.closePath();
+        ctx.fill();
+      }
+      for (let i = 0; i < 6; i += 1) {
+        const t = flameLen + 12 + i * 15;
+        const a = 0.5 * (1 - i / 6);
+        ctx.globalAlpha = a;
+        circle({ x: P.tail.x + ux * t, y: P.tail.y + uy * t }, Math.max(1, 3 - i * 0.35), '#ffd9a0');
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   function draw(state, screen, best) {
     const basis = state.__basis;
     ctx.save();
-    // Deep space background.
+    // Deep space background: indigo-violet, so the frame never reads as flat black.
     const bg = ctx.createLinearGradient(0, 0, 0, H);
-    bg.addColorStop(0, '#04060f');
-    bg.addColorStop(0.55, '#070b1d');
-    bg.addColorStop(1, '#0a0618');
+    bg.addColorStop(0, '#0b0619');
+    bg.addColorStop(0.5, '#150f30');
+    bg.addColorStop(1, '#1e1238');
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, W, H);
 
@@ -362,7 +463,7 @@ export function createRenderer(canvas) {
       const r = n.radius * p.s;
       if (r < 4) continue;
       const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r);
-      g.addColorStop(0, `rgba(${n.color},0.28)`);
+      g.addColorStop(0, `rgba(${n.color},${n.alpha ?? 0.28})`);
       g.addColorStop(1, `rgba(${n.color},0)`);
       ctx.fillStyle = g;
       ctx.beginPath();
@@ -376,23 +477,48 @@ export function createRenderer(canvas) {
       ctx.globalAlpha = tw;
       circle(p, star.size, star.warm ? '#ffe9c4' : '#dfe9ff');
     }
-    // Milky-way band: faint, so it textures the sky without shouting.
+    // Milky-way band: brighter now, so it textures the sky without shouting.
     for (const star of bandStars) {
       const p = project(star.pos, basis);
       if (!p) continue;
-      const tw = 0.6 + 0.2 * Math.sin(state.time * 2 + star.twinkle);
-      ctx.globalAlpha = tw * 0.8;
+      const tw = 0.7 + 0.3 * Math.sin(state.time * 2 + star.twinkle);
+      ctx.globalAlpha = tw * 0.95;
       circle(p, star.size, star.warm ? '#ffe9c4' : '#c9d8f2');
     }
-    // Bright stars get a small halo so they read as near and brilliant.
+    // Bright stars get a bigger halo so they read as near and brilliant.
     for (const star of brightStars) {
       const p = project(star.pos, basis);
       if (!p) continue;
       const tw = 0.8 + 0.2 * Math.sin(state.time * 2 + star.twinkle);
-      ctx.globalAlpha = tw * 0.35;
-      circle(p, star.size * 3, star.warm ? '#ffe9c4' : '#dfe9ff');
+      ctx.globalAlpha = tw * 0.4;
+      circle(p, star.size * 4, star.warm ? '#ffe9c4' : '#dfe9ff');
       ctx.globalAlpha = tw;
       circle(p, star.size, '#ffffff');
+    }
+    // The hero star: one fixed landmark, big glow plus a four-point sparkle.
+    {
+      const p = project(heroStar.pos, basis);
+      if (p) {
+        const tw = 0.85 + 0.15 * Math.sin(state.time * 1.5);
+        const hg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, 90);
+        hg.addColorStop(0, `rgba(255,240,200,${0.5 * tw})`);
+        hg.addColorStop(0.35, `rgba(190,200,255,${0.18 * tw})`);
+        hg.addColorStop(1, 'rgba(190,200,255,0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 90, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = `rgba(255,255,255,${0.75 * tw})`;
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(p.x - 26, p.y);
+        ctx.lineTo(p.x + 26, p.y);
+        ctx.moveTo(p.x, p.y - 26);
+        ctx.lineTo(p.x, p.y + 26);
+        ctx.stroke();
+        circle(p, 4, '#ffffff');
+      }
     }
     ctx.globalAlpha = 1;
 
@@ -547,7 +673,10 @@ export function createRenderer(canvas) {
       }
     }
 
-    // Planet name labels for anything near enough to read.
+    // Planet name labels for anything near enough to read: the white uppercase
+    // name above the disc, and a subtitle below it — SURVEYED with the resource
+    // once charted, otherwise the resource and the distance. A second world in
+    // frame now reads as a place worth reaching, not an anonymous dot.
     ctx.textAlign = 'center';
     for (const planet of state.planets) {
       const d = Math.hypot(
@@ -559,7 +688,13 @@ export function createRenderer(canvas) {
       const p = project(planet.pos, basis);
       if (!p) continue;
       const r = planet.size * p.s;
-      label(p, `${planet.name.toUpperCase()} · ${Math.round(d)}u`, r + 30, planet.charted ? '#7dff9a' : '#dfe9ff');
+      // On the title screen the menu text sits over the top of the planet, so the
+      // name-above label would crowd it; the subtitle below the disc stays.
+      if (screen !== SCREEN_TITLE) label(p, planet.name.toUpperCase(), -(r + 34), '#ffffff', 14);
+      const sub = planet.charted
+        ? `✓ SURVEYED · ${planet.resource}`
+        : `${planet.resource} · ${Math.round(d)}u`;
+      label(p, sub, r + 30, planet.charted ? '#7dff9a' : '#dfe9ff', 11);
     }
 
     // The ship, always last: it is the closest thing to the camera.
@@ -616,12 +751,13 @@ export function createRenderer(canvas) {
     ctx.restore();
   }
 
-  function label(p, text, offsetY, color) {
-    ctx.font = 'bold 12px system-ui, sans-serif';
+  function label(p, text, offsetY, color, size) {
+    const fs = size || 12;
+    ctx.font = `bold ${fs}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(2,4,12,0.65)';
     const w = ctx.measureText(text).width + 10;
-    ctx.fillRect(p.x - w / 2, p.y + offsetY - 11, w, 17);
+    ctx.fillRect(p.x - w / 2, p.y + offsetY - fs + 1, w, fs + 5);
     ctx.fillStyle = color;
     ctx.fillText(text, p.x, p.y + offsetY + 2);
   }

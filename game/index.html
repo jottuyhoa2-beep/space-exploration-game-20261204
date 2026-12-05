@@ -23,11 +23,16 @@
       <div class="res-line" id="chartText">◎ 0 / 5 planets charted</div>
       <div class="res-line dim" id="sampleText">Samples: none yet</div>
     </div>
+    <div id="missionClock">T-10:00</div>
     <div id="clockBox">
       <div id="clockText">T-10:00</div>
       <div id="speedText">0 u/s</div>
-      <canvas id="radar" width="200" height="200" aria-label="Star map radar"></canvas>
+      <div id="surveyDots" aria-label="Survey progress"></div>
       <div id="targetText">TARGET —</div>
+    </div>
+    <div id="radarBox">
+      <div class="radar-title">STAR CHART</div>
+      <canvas id="radar" width="150" height="150" aria-label="Star map radar"></canvas>
     </div>
     <div id="promptBar"><span id="promptText">Fly to Cinder to chart it</span></div>
     <div id="logBox">

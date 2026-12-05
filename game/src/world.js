@@ -80,8 +80,8 @@ export function createWorld(rng) {
     stats: { scans: 0, pickups: 0, hits: 0, topSpeed: 0, distance: 0 },
   };
 
-  function logEntry(text) {
-    state.log.unshift({ t: state.time, text });
+  function logEntry(text, kind) {
+    state.log.unshift({ t: state.time, text, kind: kind || 'info' });
     if (state.log.length > 40) state.log.length = 40;
   }
 
@@ -218,7 +218,7 @@ export function createWorld(rng) {
     burst(at, '#ff5a3c', 14, 160);
     if (state.hull <= 0) {
       state.over = true;
-      logEntry('Hull breached. The Lumen is coming home on the rescue tug.');
+      logEntry('Hull breached. The Lumen is coming home on the rescue tug.', 'warn');
       return EVENT_OVER;
     }
     return EVENT_HIT;
@@ -233,7 +233,7 @@ export function createWorld(rng) {
     if (state.timeLeft <= 0) {
       state.timeLeft = 0;
       state.over = true;
-      logEntry('Mission clock ran out. The survey ends here.');
+      logEntry('Mission clock ran out. The survey ends here.', 'warn');
       return EVENT_OVER;
     }
 
@@ -293,7 +293,7 @@ export function createWorld(rng) {
     // Low-fuel warning once.
     if (state.fuel < 25 && !state.fuelLowWarned) {
       state.fuelLowWarned = true;
-      logEntry('Fuel below 25. Head for Haven Station or a green fuel cell.');
+      logEntry('Fuel below 25. Head for Haven Station or a green fuel cell.', 'warn');
       events |= EVENT_FUEL_LOW;
     }
     if (state.fuel > 40) state.fuelLowWarned = false;
@@ -305,7 +305,7 @@ export function createWorld(rng) {
       const inRange = dist(ship.pos, planet.pos) < planet.size + SHIP.scanRangeExtra;
       if (!inRange || speed > 330) {
         state.scan = null;
-        logEntry(`Scan of ${planet.name} broke off. Hold still, closer in.`);
+        logEntry(`Scan of ${planet.name} broke off. Hold still, closer in.`, 'warn');
       } else {
         state.scan.progress += dt / SHIP.scanSeconds;
         if (Math.floor(state.scan.progress * 8) !== Math.floor((state.scan.progress - dt / SHIP.scanSeconds) * 8)) {
@@ -316,7 +316,9 @@ export function createWorld(rng) {
           state.charted[PLANETS.indexOf(PLANETS.find((p) => p.name === planet.name))] = true;
           state.samples[planet.resource] = (state.samples[planet.resource] || 0) + 3;
           state.stats.scans += 1;
-          logEntry(`Charted ${planet.name}, ${planet.flavor}. ${planet.find}`);
+          // Chart lines open with the planet name and one vivid sentence, so the
+          // log reads as a survey story, not a checklist.
+          logEntry(`${planet.name} charted — ${planet.flavor}. ${planet.find}`, 'chart');
           burst(planet.pos, '#ffd76a', 26, 220);
           state.scan = null;
           events |= EVENT_SCAN;
@@ -349,7 +351,7 @@ export function createWorld(rng) {
         cell.active = false;
         state.fuel = Math.min(MISSION.fuelMax, state.fuel + COST.fuelCellRestore);
         burst(cell.pos, '#7dff9a', 12, 140);
-        logEntry('Fuel cell taken. Fuel up.');
+        logEntry('Fuel cell taken. Fuel up.', 'pickup');
         events |= EVENT_PICKUP;
       }
     }

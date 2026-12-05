@@ -103,6 +103,7 @@ function fillResults(state, complete) {
   for (const entry of state.log.slice(0, 6)) {
     const li = document.createElement('li');
     li.textContent = entry.text;
+    if (entry.kind) li.className = `log-${entry.kind}`;
     list.appendChild(li);
   }
 }
